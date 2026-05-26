@@ -1,0 +1,138 @@
+﻿<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Earth - Stars & Glossy Finish</title>
+    <style>
+        /* 1. تعديل لون الخلفية الفضائية هنا */
+        body { margin: 0; overflow: hidden; background-color: rgb(17, 17, 17); }
+        canvas { display: block; }
+    </style>
+    <!-- استدعاء مكتبة Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // 1. إعداد المشهد (Scene)
+    const scene = new THREE.Scene();
+    
+    // ضباب خفيف جداً لدمج النجوم مع الخلفية (اختياري)
+    scene.fog = new THREE.FogExp2(0x141414, 0.002);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 14; 
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    // 2. إنشاء النجوم (Starfield)
+    const starsGeometry = new THREE.BufferGeometry();
+    const starsCount = 3000; // عدد النجوم
+    const posArray = new Float32Array(starsCount * 3);
+
+    for(let i = 0; i < starsCount * 3; i++) {
+        // توزيع النجوم عشوائياً في الفضاء
+        posArray[i] = (Math.random() - 0.5) * 400; 
+    }
+
+    starsGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+    
+    const starsMaterial = new THREE.PointsMaterial({
+        size: 0.2,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.8,
+    });
+
+    const starMesh = new THREE.Points(starsGeometry, starsMaterial);
+    scene.add(starMesh);
+
+    // 3. إنشاء الكرة الأرضية (Earth Mesh) مع تأثير البلاستيك
+    const geometry = new THREE.SphereGeometry(4, 64, 64);
+    const textureLoader = new THREE.TextureLoader();
+    const earthTexture = textureLoader.load('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg');
+
+    // استخدام MeshPhongMaterial لمحاكاة اللمعان البلاستيكي
+    const material = new THREE.MeshPhongMaterial({ 
+        map: earthTexture,
+        color: 0xffffff,
+        specular: 0xaaaaaa,     // لون لمعة الضوء (رمادي فاتح ليعطي إيحاء البلاستيك)
+        shininess: 90,          // درجة اللمعان (رقم كبير = سطح أملس جداً مثل الزجاج/البلاستيك)
+        reflectivity: 1         // قوة الانعكاس
+    });
+
+    const earth = new THREE.Mesh(geometry, material);
+    scene.add(earth);
+
+    // 4. الإضاءة (Lighting)
+    // إضاءة محيطة خافتة
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(ambientLight);
+
+    // مصدر ضوء رئيسي (الشمس) ليظهر انعكاس البلاستيك
+    const sunLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    sunLight.position.set(15, 10, 10);
+    scene.add(sunLight);
+    
+    // إضاءة خلفية خفيفة (Rim Light) لإبراز حواف الكرة
+    const rimLight = new THREE.DirectionalLight(0x4444ff, 0.5);
+    rimLight.position.set(-5, 5, -10);
+    scene.add(rimLight);
+
+    // 5. نظام التحكم والفيزياء (Controls & Physics)
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 2.0;
+
+    // 6. منطق استئناف الدوران (Auto-Resume Logic)
+    let resumeTimer;
+
+    controls.addEventListener('start', () => {
+        controls.autoRotate = false;
+        clearTimeout(resumeTimer);
+    });
+
+    controls.addEventListener('end', () => {
+        resumeTimer = setTimeout(() => {
+            controls.autoRotate = true;
+        }, 1500); 
+    });
+
+    // 7. حلقة التشغيل (Animation Loop)
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        controls.update(); 
+        
+        // تحريك النجوم ببطء شديد لإعطاء عمق (اختياري)
+        starMesh.rotation.y += 0.0002; 
+
+        renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+
+</body>
+</html>
